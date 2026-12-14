@@ -1,0 +1,38 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm]{geometry}
+\usepackage{booktabs,graphicx,hyperref}
+\input{profile}
+\input{numbers}
+\begin{document}
+\noindent\textsc{Algorithms Course Project / Topic 17 / Progress Report}
+\section*{Approximate Matching for Arabic Spelling}
+\textbf{\Team\ --- \Angle}
+
+\subsection*{Implementation and validation}
+The C++ benchmark includes a Wagner--Fischer reference scan, RapidFuzz C++ scan, BK-tree, symmetric-delete index, capped-state trie, and unpruned-trie control. Both runners produce Arabic instances from a pinned public frequency list. Our workload covers \Workload. We checked each method's full ranked result against the reference for every generated query and radius before timing. All comparisons passed.
+
+\subsection*{Baseline check and first comparison}
+The RapidFuzz scan gives an optimized edit-distance comparator. For external context, \href{https://aclanthology.org/J04-4003/}{Mihov and Schulz (2004), Table 1}, report 79 microseconds on average at radius one for length-six queries with their basic automaton method on Bulgarian. Our radius-one trie median is \TrieOne{} microseconds at 16,000 Arabic words. Differences in hardware, dictionary, automaton construction, and aggregation limit that comparison. The table below uses identical conditions across local methods.
+
+\begin{table}[!ht]
+\centering\small
+\caption{16,000 entries. Median query latency [Q1, Q3] in microseconds and startup build-time diagnostics in milliseconds.}
+\begin{tabular}{lrrrr}\toprule
+ & \multicolumn{2}{c}{Query latency} & \multicolumn{2}{c}{Build} \\
+Method & $k=1$ & $k=2$ & $k=1$ & $k=2$ \\\midrule
+\LatencyRows
+\bottomrule\end{tabular}
+\end{table}
+
+Symmetric deletes leads the comparison at the largest dictionary with \FastOne{} microseconds at radius one and \FastTwo{} at radius two. The target is present in all 96 cases. It ranks first in \TopOne{} cases. A larger radius includes more candidates and preserves the ranks of the one-edit targets.
+
+\clearpage
+\subsection*{Scaling and analysis plan}
+\begin{center}
+\includegraphics[width=\linewidth]{../results/scaling.pdf}
+\end{center}
+
+The query-time trend supports further analysis of the difference between one-pass scanning and index-dependent search. The final study's primary statistical unit is a paired batch. Use an exact sign-flip test on medians and adjust the six pairwise comparisons across radii. Check that the radius-one conclusion holds at larger dictionary sizes and report cases where an indexed method loses to the library scan. Separate the change in candidate rank from the time required to enumerate all candidates.
+
+The ablation disables only the trie's row-minimum prune. Analyze exact-query hits and one-edit ties to understand why the intended word can be retrieved but ranked lower. Attach the scripts, per-query rank output, timing CSVs, and environment capture with the final paper. Before submission, team members should reproduce the experiments and review the contributions and AI-use statements.
+\end{document}

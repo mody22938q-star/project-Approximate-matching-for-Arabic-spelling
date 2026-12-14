@@ -1,0 +1,200 @@
+\documentclass[a4paper,UKenglish,cleveref,autoref,thm-restate]{lipics-v2021}
+\usepackage{booktabs}
+\usepackage{graphicx,float}
+\input{profile}
+\input{numbers}
+\title{Approximate Matching for Arabic Spelling: \Angle}
+\author{\Team}{Algorithms Course Project}{}{}{}
+\authorrunning{\Team}
+\Copyright{\Team}
+\ccsdesc[500]{Information systems~Information retrieval query processing}
+\keywords{Arabic spelling correction, edit distance, approximate dictionary search}
+\hideLIPIcs
+\begin{document}
+\maketitle
+\begin{abstract}
+Arabic spelling correction begins by searching a dictionary for plausible alternatives to a noisy word. We compare a Burkhard--Keller tree, symmetric-delete indexing, and a trie traversed by an on-the-fly Levenshtein automaton on \Workload. All methods use the same Unicode code points, edit radius, and frequency-based ranking. We validate complete ranked candidate lists against a textbook dynamic-programming scan and measure optimized C++ query latency against both this reference and a RapidFuzz library scan. The benchmark samples eight paired batches per condition from three Arabic subtitle-derived lexicon sizes and evaluates two edit radii. With 16,000 entries at radius one, symmetric-delete indexing takes \FastOne\ microseconds per query, giving a \RatioOne{}-fold median speedup over the trie. All methods recover the target at both radii, with \TopOne{} of 96 targets ranked first and \TopFive{} in the first five positions at the largest size. Removing trie pruning increases query latency by \PruneOne{} times at radius one. These observations quantify the trade-off between query cost and index construction on this controlled workload.
+\end{abstract}
+
+\section{Introduction}
+The first stage of dictionary-based spelling correction proposes words within a bounded number of edits. The same candidate list can be produced by a scan, a metric index, a deletion index, or a prefix index. The practical choice depends on how these methods spend time on a particular lexicon and query distribution. Arabic gives us a setting where the representation matters because common letters occupy multiple bytes in UTF-8 and where distinct spellings can differ by a single code point.
+
+\textbf{Research question.} At equal candidate accuracy, which of BK-trees, symmetric deletes, and trie-based Levenshtein traversal gives the lowest query latency for \Workload\ as the dictionary grows and the edit radius changes?
+
+Our hypothesis is that short deletion neighborhoods make symmetric deletes competitive at radius one, while a larger radius increases its posting traffic. We expect trie pruning to help most at the tighter radius. BK-tree behavior depends on how many edge labels fall inside the triangle-inequality window. \Motivation
+
+\begin{itemize}
+\item An exact, shared candidate and ranking contract for three C++ indexes and two scan baselines.
+\item A fixed-seed Arabic instance generator with complete reference checks before timing.
+\item A paired latency comparison, a pruning ablation, and a breakdown of where the ranking misses the intended word.
+\end{itemize}
+
+\section{Related work}
+\paragraph{Edit-distance computation.}
+Levenshtein formalized edit operations in the context of error-correcting codes~\cite{lev}. Wagner and Fischer give the dynamic program used as our textbook oracle~\cite{wf}. For unit costs, the value at position $(i,j)$ depends on deleting the final symbol of one prefix, inserting the final symbol of the other, or matching/substituting the two final symbols. Ukkonen studies approximate matching algorithms that exploit a fixed error threshold~\cite{ukk}. Myers describes bit-vector parallelism for approximate string matching~\cite{myers}. These works distinguish the cost of evaluating an edit state from the number of dictionary candidates an index exposes. Our RapidFuzz scan~\cite{rapid} supplies a practical library comparator that benefits from a cached query representation and a distance cutoff.
+
+\paragraph{Dictionary indexes.}
+Burkhard and Keller use the triangle inequality to restrict metric search to distance-labelled subtrees~\cite{bk}. Schulz and Mihov combine dictionary traversal and Levenshtein automata~\cite{sm}. Mihov and Schulz extend work on finite-state approximate dictionary search and compare filtering methods~\cite{ms}. Boytsov surveys and compares approximate dictionary search indexes, including metric and neighborhood approaches~\cite{boytsov}. SymSpell~\cite{sym} uses symmetric deletion keys as a candidate filter. Our implementation indexes all deletion keys up to the radius and verifies them with ordinary unit-cost Levenshtein. Our trie evaluates capped row states on demand. Both implementation choices define the configurations to which our numerical claims apply.
+
+\paragraph{Arabic correction.}
+The first QALB shared task evaluates correction of Arabic text at a broader level, including contextual errors~\cite{qalb}. The second task extends the evaluation to a learner condition~\cite{qalb2}. Work from QCMUQ combines character-level translation and error-tolerant finite-state recognition~\cite{qcmuq}. Contextual correction can use evidence from surrounding words and can change token boundaries. We isolate dictionary candidate generation and control the perturbations so we can attribute differences to the indexes while keeping ranking fixed.
+
+\paragraph{Positioning and baseline comparability.}
+Published approximate-search timings depend on hardware, alphabet, lexicon construction, edit radius, and whether enumeration or only the best hit is required. The cited sources do not report this exact Arabic lexicon, perturbation protocol, two-radius design, and query contract on the test machine. We report textbook and optimized library baselines under the same protocol. For example, Mihov and Schulz report a mean of 79 microseconds for six-character Bulgarian queries at radius one (Table 1)~\cite{ms}. Our trie median is \TrieOne{} microseconds at 16,000 Arabic words. Hardware, query lengths, automaton construction, and aggregation all differ.
+
+\section{Matching contract}
+Let $D$ be a list of unique normalized words sorted by decreasing count, with code-point order breaking frequency ties. Word ID is position in this ordering. Given a query $q$ and radius $k$, each method returns all pairs $(d(q,w),\mathrm{id}(w))$ with $d(q,w)\le k$, then sorts the pairs lexicographically. Ranking gives exact matches priority and uses the same dictionary frequency tie-breaker for every method. Recall counts targets anywhere in the radius, while top-1 and top-5 require a stronger rank. Exact candidate agreement is checked separately from intended-word accuracy.
+
+\section{Algorithms and implementation}
+Let $n$ be the dictionary size, $L$ its maximum word length, $m=|q|$, and $H$ the number of returned hits. All methods pay $O(H\log H)$ for sorting. The bounds below describe search before that shared final step.
+
+\paragraph{Reference and library scans.}
+The reference iterates over the whole lexicon, calculating a Wagner--Fischer row for each word. A diagonal value preserves the previous row's last-needed cell while the vector is updated in place. The search costs $O(nmL)$ time and $O(L)$ auxiliary space. The library scan constructs one cached RapidFuzz query and passes radius $k$ as the cutoff for each word. It examines $n$ words. Its distance kernel selects an implementation using length and cutoff. In this benchmark the cutoff is safe because values above $k$ are discarded and distances within $k$ must be exact.
+
+\paragraph{BK-tree.}
+Insert terms in dictionary order. At node $u$, compute exact distance $e=d(u,w)$ and follow the edge labelled $e$, inserting a new node when that edge is absent. During search let $x=d(q,u)$. A qualifying descendant in an edge-$e$ subtree implies $|x-e|\le k$ because every word in that subtree entered along that same edge at $u$. Iterate only labels in $[x-k,x+k]$. The distance at each visited node must be exact to compute the window. If $V$ nodes are visited, the algorithm does $V$ distance calls and ordered edge lookups. It may visit $n$ nodes, and construction can take quadratically many distance computations under a degenerate insertion order. The index contains $O(n)$ nodes and edges.
+
+\paragraph{Symmetric deletes.}
+For each word, generate every distinct string obtainable by at most $k$ deletions, including the word itself. The hash table maps each key to a posting list of word IDs. At query time union the postings for the corresponding deletion keys of $q$, deduplicate by sorting IDs, then verify with cutoff-aware RapidFuzz. An edit alignment of cost at most $k$ yields a common subsequence by discarding inserted, deleted, and substituted positions on their respective sides. Each side needs at most $k$ deletions. This establishes completeness. Verification removes false positives caused by deletion-key collisions. For word length $l$, there are at most $B(l,k)=\sum_{i=0}^{k}\binom{l}{i}$ keys before deduplication. Posting storage is bounded by $O(nB(L,k))$, with up to $L$ code points per distinct key. Given $P$ matched posting entries and $U$ distinct IDs, search pays for key generation and lookup, $O(P\log P)$ sorting, and $U$ distance calls. Key generation includes copying and ordered-set operations.
+
+\paragraph{Trie with capped Levenshtein states.}
+Each node represents a prefix. A state is a vector of distances from that prefix to all query prefixes, capped at $k+1$. The root vector is the capped sequence $0,1,\ldots,m$. An outgoing letter advances the state through one Wagner--Fischer row update. A terminal word is accepted when the last cell is at most $k$. If every cell exceeds $k$, any alignment of a longer dictionary word would first have to align the current prefix with some query prefix at a cost above $k$. Pruning that subtree is therefore exact. For $E$ inspected edges, lookup computes $O(Em)$ cells. The trie occupies space linear in the number of distinct dictionary prefixes and the recursive traversal uses $O(Lm)$ active row space. Disabling the row-minimum prune preserves the acceptance rule and gives our ablation.
+
+\section{Experimental setup}
+\paragraph{Lexicon and perturbations.}
+The benchmark downloads the pinned 2018 Arabic FrequencyWords list~\cite{freq}, derived from OpenSubtitles. It applies NFC, removes nonspacing marks and tatweel, admits only words of 2--24 letters in the selected Arabic code-point ranges, merges normalized duplicates by summing counts, and sorts by frequency. Keeping distinguished Arabic letter forms makes genuine spelling alternatives observable. The dictionaries are the top 1,000, 4,000, and 16,000 entries. Query targets have at least four letters. For each size, eight batches contain twelve distinct targets each, sampled without replacement within that size. Batches are used unchanged at both radii. \Generation
+
+\paragraph{Correctness and fairness.}
+Every batch runs first through a textbook scan. Complete sorted lists, including their integer distances, are checked for agreement against each optimized method and the ablation. This pass also warms the workload. The experiment uses single-threaded C++17 with GCC 14.2.0, flags \texttt{-O3 -DNDEBUG}, and RapidFuzz C++ v3.3.3 on an AMD Ryzen 7 7840HS running 64-bit Windows. Exact software details are recorded in \texttt{environment.json}. All indexes use the same words, answer semantics, compiler flags, and tie-breaking. Trie and BK-tree use ordered child edges. SymSpell uses hash lookup with full-length deletion keys. Both radii and all design choices are fixed by protocol. There is no learned model, heuristic parameter fitting, or test-driven selection of the radius.
+
+\paragraph{Measurements.}
+For each batch and radius, all six methods run in randomized order in each of seven repeats. The timer wraps the batch's lookups including hit sorting and excludes data loading, code-point parsing, index construction, and output. We divide elapsed batch time by the query count and take the median of the seven repetitions. Across batches we report the median and interquartile interval of those medians. We also count target recall, top-1 and top-5 accuracy, and save index build time as a startup diagnostic. Each process times each index build once, yielding eight build observations per condition. Build order is fixed and we make no significance claim on build cost.
+
+\paragraph{Inference.}
+At $n=16{,}000$, compare all three pairs of main algorithms at each radius. For each pair, compute the absolute mean difference of the eight paired batch medians, then enumerate all $2^8$ sign flips of the batch differences. The two-sided $p$-value is the fraction of flips at least as extreme as the observed difference. We apply Holm adjustment across the six comparisons and use a family-wise threshold of 0.05. Repeats stabilize batch measurements and are not counted as independent instances. Inference is conditional on this fixed lexicon and sampled workload under the assumption that the paired differences are exchangeable in sign under the null. The two radii reuse the same batches and smaller tiers share the source dictionary. None of the tiers forms an independent language-domain replicate.
+
+\section{Results}
+\begin{table}[H]
+\centering\small
+\caption{Largest-dictionary latency in $\mu$s per query (median [Q1, Q3]) and diagnostic median index build time in milliseconds. Baselines appear in the first two rows. Bold marks the lowest query median at each radius.}
+\begin{tabular}{lrrrr}\toprule
+ & \multicolumn{2}{c}{Query latency} & \multicolumn{2}{c}{Build time} \\
+Method & $k=1$ & $k=2$ & $k=1$ & $k=2$ \\\midrule
+\LatencyRows
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Paired comparisons at 16,000 words. Ratio is median time of A divided by median time of B. Holm-adjusted values below 0.05 are significant.}
+\begin{tabular}{rl l rrr}\toprule
+$k$ & A & B & A/B & $p$ & adjusted $p$ \\\midrule
+\TestRows
+\bottomrule\end{tabular}
+\end{table}
+
+At 16,000 words, SymSpell has the smallest median time at both radii. The trie is second among the indexes, taking \RatioOne{} and \RatioTwo{} times as long at radii one and two. The paired comparisons at the largest size have adjusted $p=\Adjusted$. The scan with the library distance kernel contextualizes the effect of indexing. In particular, an index with broad traversal can lose to a simple contiguous scan, even when its theoretical pruning rule is sound.
+
+\begin{table}[H]
+\centering\small
+\caption{Quality counts shared by all implementations. Each row represents 96 generated queries with a target from the active dictionary.}
+\begin{tabular}{rrrrr}\toprule
+Dictionary & Radius & Top-1 & Top-5 & Recall \\\midrule
+\QualityRows
+\bottomrule\end{tabular}
+\end{table}
+
+The common ranking retains the target within the radius on all sampled queries. At 16,000 words, \TopOne{} targets rank first and \TopFive{} rank in the first five. Increasing the radius does not change either count in this design. The intended word is always at distance one. Newly admitted distance-two candidates sort below it, so expanding the result set cannot move the intended word up or down.
+
+\section{Scaling and ablation}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{../results/scaling.pdf}
+\caption{Log--log scaling by dictionary size at edit radii one and two. The points are medians of batch medians. Dictionary tiers and query sets are generated independently at each size under the same per-tier sampling rule.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Endpoint log--log slopes from 1,000 to 16,000 entries. A slope of one corresponds to a 16-fold aggregate latency increase.}
+\begin{tabular}{lrr}\toprule
+Method & $k=1$ & $k=2$ \\\midrule
+\SlopeRows
+\bottomrule\end{tabular}
+\end{table}
+
+The DP scan must inspect every entry and so scales approximately linearly when the word-length distribution is stable. The RapidFuzz scan also visits every word, but cutoff- and length-dependent per-word work gives a different constant. The trie and BK-tree can avoid parts of the lexicon, so their observed work depends on prefix sharing, metric neighborhoods, and the radius. Their worst-case bounds remain tied to the entire index. Endpoint slopes are descriptive for these three tiers and do not establish asymptotic exponents. Changes in word length, prefix structure, allocator behavior, and cache locality can all contribute to deviations. The experiment records no hardware performance counters.
+
+\begin{table}[H]
+\centering\small
+\caption{Trie pruning ablation. Each number is the median unpruned time divided by the median pruned time on the same dictionary and query batches.}
+\begin{tabular}{rrr}\toprule
+Dictionary & $k=1$ & $k=2$ \\\midrule
+\AblationRows
+\bottomrule\end{tabular}
+\end{table}
+
+At the largest tier, disabling pruning incurs factors of \PruneOne{} and \PruneTwo{}. The smaller gain at radius two is consistent with more prefix states remaining feasible. This ablation changes one pruning decision while retaining the same automaton recurrence, trie representation, traversal order, and answer comparison. In the SymSpell index, the larger radius adds deletion keys and postings. Its recorded build times at the largest tier rise from \CostOne{} to \CostTwo{} milliseconds. A frequently rebuilt dictionary could therefore have a different total-cost ranking from a long-lived index.
+
+\section{Instance and error analysis}
+\begin{table}[H]
+\centering\small
+\caption{Quality at 16,000 entries and radius one by generated perturbation and whether the noisy word is itself in the dictionary.}
+\begin{tabular}{llrrrr}\toprule
+Family & Status & Queries & Top-1 & Top-5 & Recall \\\midrule
+\GroupRows
+\bottomrule\end{tabular}
+\end{table}
+
+An exact dictionary collision makes a generated corruption look like a known word. As a result, distance-first ranking puts the observed token ahead of the intended correction. For the other queries, the nearest words can still tie and frequency decides which one appears first. Frequency approximates a global prior from subtitles. It cannot disambiguate an isolated form whose intended sense depends on the missing sentence. \Collision
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Three recorded radius-one queries at 16,000 entries. Tokens are listed as hyphen-separated hexadecimal Unicode code points in logical character order.}
+\resizebox{\linewidth}{!}{\begin{tabular}{llllrr}\toprule
+Case & Query & Intended word & First candidate & Target rank & Candidates \\\midrule
+\CaseRows
+\bottomrule\end{tabular}}
+\end{table}
+
+In the exact-hit example, the unchanged query has edit distance zero and the intended correction falls to \CaseExact. In the recovered example, the intended word is \CaseWin. The target ties at distance one in the third example, where frequency or its deterministic tie-break places another candidate first and leaves the target at \CaseTie. Since the candidate lists match the DP oracle, the first and third cases expose ranking limitations that a faster index with the same contract cannot fix.
+
+\paragraph{What the performance comparison isolates.}
+Sorting can cost more when distance two admits many candidates. A wider BK-tree window requests additional exact distance calls. More live automaton states permit more trie branches. Symmetric-delete fan-out can also increase before verification. The aggregate result includes all of these algorithmic costs and does not attribute timings to individual query categories. The per-query rank files preserve candidate sizes and miss categories for follow-up experiments that record latency at the same granularity.
+
+\paragraph{Costs beyond latency.}
+The larger-radius delete index trades preprocessing and duplicate posting entries for fewer verified candidates per query. BK-tree storage grows with words and child edges. Trie storage grows with distinct prefixes. Those are structural comparisons. Peak memory, cache misses, and allocator overhead were not measured, so the figures support decisions about query latency and diagnostic build time only.
+
+\section{Conclusion and limitations}
+On \Workload\ with the tested Arabic lexicon, symmetric-delete indexing gives the fastest exact ranked lookup among the three indexes at both radii. At 16,000 entries it takes \FastOne{} microseconds per query at radius one and \FastTwo{} at radius two. The corresponding latency ratios relative to the trie are \RatioOne{} and \RatioTwo{}. On this workload, trie pruning materially improves latency, and all main methods agree with the reference on every evaluated candidate list.
+
+These conclusions hold for single-threaded optimized C++ on one Windows host and the evaluated configurations. The normalized word frequencies come from subtitles and may diverge from news, search logs, and formal Arabic. The query strings are intentionally perturbed words with known in-dictionary targets. The evaluation omits out-of-vocabulary targets, multiword corrections, adjacent transpositions as a single operation, diacritic restoration, independent domains, and context-sensitive ranking. At radius two, our one-edit query model tests a wider search, but does not measure accuracy on truly two-edit targets. Real error corpora such as QALB could test whether the speed relationship persists under a different distribution of query lengths and neighborhoods.
+
+SymSpell here is an exact symmetric-delete configuration with full-word keys. Optimized production implementations can use additional engineering choices. The trie computes Levenshtein automaton states on demand and does not benchmark a precompiled universal automaton. BK-tree timings depend on the tree produced by the reported insertion order. Repeating the design with a balanced insertion heuristic, compressed trie edges, or different deletion-key strategies would test algorithm engineering choices that are outside the measured ablation.
+
+\section{Reproducibility and review}
+Running \texttt{python run.py} from the team repository downloads source artifacts pinned by revision, generates the fixed-seed batches, builds the binary, validates results, and writes the tables and scaling figures. A second analyst can recompute each claim from the raw repetition file using the saved analysis script. The output also includes query/target pairs, candidate counts, target rank, and the best returned word. The benchmark does not contain a preloaded private training source or manually edited timing values.
+
+\paragraph{Team review and contributions.}
+The accompanying proposal and roster give the planned responsibility split. The team should replace those planned allocations with actual contributions after reproducing the runs, reviewing the code, and preparing the presentation.
+
+\paragraph{AI usage.}
+OpenAI Codex assisted with C++ and Python implementation, experiment execution, verification, and drafting. The supplied results are recorded program outputs from the disclosed environment. Each team should rerun the experiment, review the ranking examples, check the references, and update this statement to reflect its actual use before submission.
+
+\clearpage
+\begin{thebibliography}{99}
+\bibitem{lev} V. I. Levenshtein. Binary codes capable of correcting deletions, insertions, and reversals. \emph{Soviet Physics Doklady}, 10:707--710, 1966.
+\bibitem{wf} R. A. Wagner and M. J. Fischer. The string-to-string correction problem. \emph{JACM}, 21(1):168--173, 1974. \href{https://doi.org/10.1145/321796.321811}{doi:10.1145/321796.321811}.
+\bibitem{ukk} E. Ukkonen. Algorithms for approximate string matching. \emph{Information and Control}, 64:100--118, 1985. \href{https://doi.org/10.1016/S0019-9958(85)80046-2}{doi:10.1016/S0019-9958(85)80046-2}.
+\bibitem{myers} G. Myers. A fast bit-vector algorithm for approximate string matching based on dynamic programming. \emph{JACM}, 46(3):395--415, 1999. \href{https://doi.org/10.1145/316542.316550}{doi:10.1145/316542.316550}.
+\bibitem{bk} W. A. Burkhard and R. M. Keller. Some approaches to best-match file searching. \emph{CACM}, 16(4):230--236, 1973. \href{https://doi.org/10.1145/362003.362025}{doi:10.1145/362003.362025}.
+\bibitem{sm} K. U. Schulz and S. Mihov. Fast string correction with Levenshtein automata. \emph{IJDAR}, 5:67--85, 2002. \href{https://doi.org/10.1007/s10032-002-0082-8}{doi:10.1007/s10032-002-0082-8}.
+\bibitem{ms} S. Mihov and K. U. Schulz. Fast approximate search in large dictionaries. \emph{Computational Linguistics}, 30(4):451--477, 2004. \href{https://doi.org/10.1162/0891201042544938}{doi:10.1162/0891201042544938}.
+\bibitem{boytsov} L. Boytsov. Indexing methods for approximate dictionary searching. \emph{ACM JEA}, 16, 2011. \href{https://doi.org/10.1145/1963190.1963191}{doi:10.1145/1963190.1963191}.
+\bibitem{qalb} B. Mohit et al. The first QALB shared task on automatic text correction for Arabic. \emph{ANLP}, 2014. \url{https://aclanthology.org/W14-3605/}.
+\bibitem{qalb2} A. Rozovskaya et al. The second QALB shared task on automatic text correction for Arabic. \emph{WANLP}, 2015. \url{https://aclanthology.org/W15-3204/}.
+\bibitem{qcmuq} H. Bouamor, H. Sajjad, N. Durrani, and K. Oflazer. QCMUQ@QALB-2015 shared task: Combining character level MT and error-tolerant finite-state recognition for Arabic spelling correction. \emph{WANLP}, 2015. \url{https://aclanthology.org/W15-3217/}.
+\bibitem{sym} W. Garbe. SymSpell, software and algorithm documentation. \url{https://github.com/wolfgarbe/SymSpell}.
+\bibitem{rapid} RapidFuzz contributors. RapidFuzz C++ v3.3.3. \url{https://github.com/rapidfuzz/rapidfuzz-cpp/tree/v3.3.3}.
+\bibitem{freq} H. Dave. FrequencyWords, Arabic 2018 top-50k list. \url{https://github.com/hermitdave/FrequencyWords}.
+\end{thebibliography}
+\end{document}

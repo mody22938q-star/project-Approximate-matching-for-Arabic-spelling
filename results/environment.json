@@ -1,0 +1,23 @@
+{
+  "platform": "Windows-10-10.0.26300-SP0",
+  "architecture": "AMD64",
+  "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "flags": [
+    "-std=c++17",
+    "-O3",
+    "-DNDEBUG"
+  ],
+  "python": "3.11.0 (main, Oct 24 2022, 18:26:48) [MSC v.1933 64 bit (AMD64)]",
+  "compiler": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 14.2.0",
+  "profile": {
+    "team": "AZMY",
+    "seed": 17051,
+    "families": [
+      "insertion",
+      "deletion",
+      "duplication"
+    ]
+  },
+  "frequency_revision": "525f9b560de45753a5ea01069454e72e9aa541c6",
+  "rapidfuzz_revision": "6c10b68930df73bfe5679720e4008518ba4265b1"
+}

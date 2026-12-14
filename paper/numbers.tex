@@ -1,0 +1,61 @@
+\newcommand{\TrieOne}{84.60}
+\newcommand{\FastOne}{5.06}
+\newcommand{\FastTwo}{28.04}
+\newcommand{\RatioOne}{16.7}
+\newcommand{\RatioTwo}{13.9}
+\newcommand{\PruneOne}{19.3}
+\newcommand{\PruneTwo}{4.2}
+\newcommand{\TopOne}{66}
+\newcommand{\TopFive}{85}
+\newcommand{\Adjusted}{0.04688}
+\newcommand{\CostOne}{32.2}
+\newcommand{\CostTwo}{118.4}
+\newcommand{\LatencyRows}{
+DP & 932.26 [929.66, 943.42] & 935.15 [923.64, 946.42] & 0.00 & 0.00 \\
+RapidFuzz & 225.85 [216.61, 227.31] & 361.37 [356.13, 364.05] & 0.00 & 0.00 \\
+BK-tree & 184.57 [166.76, 197.21] & 544.13 [510.39, 559.68] & 13.54 & 13.58 \\
+SymSpell & \textbf{5.06} [4.72, 5.44] & \textbf{28.04} [26.35, 29.14] & 32.21 & 118.42 \\
+Trie & 84.60 [78.29, 87.10] & 389.40 [382.31, 392.88] & 3.54 & 3.51 \\
+}
+\newcommand{\QualityRows}{
+1000 & 1 & 78 & 94 & 96 \\
+1000 & 2 & 78 & 94 & 96 \\
+4000 & 1 & 71 & 90 & 96 \\
+4000 & 2 & 71 & 90 & 96 \\
+16000 & 1 & 66 & 85 & 96 \\
+16000 & 2 & 66 & 85 & 96 \\
+}
+\newcommand{\TestRows}{
+1 & BK-tree & SymSpell & 36.46 & 0.00781 & 0.04688 \\
+1 & BK-tree & Trie & 2.18 & 0.00781 & 0.04688 \\
+1 & SymSpell & Trie & 0.06 & 0.00781 & 0.04688 \\
+2 & BK-tree & SymSpell & 19.41 & 0.00781 & 0.04688 \\
+2 & BK-tree & Trie & 1.40 & 0.00781 & 0.04688 \\
+2 & SymSpell & Trie & 0.07 & 0.00781 & 0.04688 \\
+}
+\newcommand{\SlopeRows}{
+DP & 1.06 & 1.06 \\
+RapidFuzz & 1.03 & 0.99 \\
+BK-tree & 1.12 & 1.17 \\
+SymSpell & 0.40 & 0.49 \\
+Trie & 0.84 & 0.89 \\
+}
+\newcommand{\AblationRows}{
+1000 & 9.52 & 2.42 \\
+4000 & 11.49 & 3.13 \\
+16000 & 19.26 & 4.19 \\
+}
+\newcommand{\GroupRows}{
+Deletion & Dictionary collision & 9 & 0 & 5 & 9 \\
+Deletion & No exact hit & 23 & 5 & 16 & 23 \\
+Duplication & No exact hit & 32 & 30 & 32 & 32 \\
+Insertion & No exact hit & 32 & 31 & 32 & 32 \\
+}
+\newcommand{\CaseRows}{
+Exact hit & \texttt{0641-064A-0646} & \texttt{0641-064A-0646-064A} & \texttt{0641-064A-0646} & 26 & 36 \\
+Recovered & \texttt{0627-0644-062A-063A-0648-0637-0637} & \texttt{0627-0644-062A-063A-0648-0637} & \texttt{0627-0644-062A-063A-0648-0637} & 1 & 1 \\
+Frequency tie & \texttt{0627-0641-0639-0645-0644} & \texttt{0627-0641-0639-0644} & \texttt{0627-0644-0639-0645-0644} & 2 & 3 \\
+}
+\newcommand{\CaseExact}{rank 26 among 36 candidates}
+\newcommand{\CaseWin}{first among 1 candidates}
+\newcommand{\CaseTie}{rank 2 among 3 candidates}

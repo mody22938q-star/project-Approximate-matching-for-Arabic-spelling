@@ -1,0 +1,83 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{structure}{fg=teal!65!black}
+\setbeamercolor{frametitle}{fg=teal!65!black}
+\setbeamertemplate{footline}[frame number]
+\input{profile}
+\input{numbers}
+\title{Approximate Matching for Arabic Spelling}
+\subtitle{\Angle}
+\author{\Team}
+\date{Algorithms Course Project, Topic 17}
+\begin{document}
+\begin{frame}
+\titlepage
+\end{frame}
+\begin{frame}{SymSpell led the equal-accuracy comparison}
+\begin{columns}[T]
+\column{.52\textwidth}
+\Large\textbf{\FastOne{} $\mu$s/query}\\[4pt]
+\normalsize At radius one with 16,000 Arabic words\\[7pt]
+\Large\textbf{\RatioOne{}$\times$}\\[4pt]
+\normalsize The median query-time ratio of trie to SymSpell
+\column{.44\textwidth}
+\textbf{Research question}\\[4pt]
+Which index is fastest for \Workload?\\[8pt]
+All methods returned identical candidate lists at each radius.
+\end{columns}
+\end{frame}
+\begin{frame}{The BK-tree uses edit-distance bounds}
+\begin{itemize}
+\item Each child edge stores the insertion distance from its parent.
+\item At a node at distance $d$ from the query, visit only edges in $[d-k,d+k]$.
+\item Compare with full dictionary scans using Wagner--Fischer DP and RapidFuzz C++.
+\end{itemize}
+\end{frame}
+\begin{frame}{Symmetric deletes trades startup time for lookup speed}
+\begin{enumerate}
+\item During build, map deletion keys to word IDs.
+\item At query time, collect IDs from matching keys and deduplicate.
+\item Verify true Levenshtein distance and sort shared results.
+\end{enumerate}
+\vspace{6pt}
+With 16,000 entries, median build time rose from \CostOne{} ms at radius one to \CostTwo{} ms at radius two.
+\end{frame}
+\begin{frame}{A trie prunes prefixes that cannot match}
+\begin{itemize}
+\item A trie edge advances the capped Levenshtein DP row.
+\item A branch terminates when the whole row exceeds the edit radius.
+\item Removing pruning raised latency by \PruneOne{}$\times$ at radius one and \PruneTwo{}$\times$ at radius two on the largest lexicon.
+\end{itemize}
+\end{frame}
+\begin{frame}{Query latency as the dictionary grows}
+\centering
+\includegraphics[width=.96\linewidth]{../results/scaling.pdf}\\[2pt]
+\small Eight batches per size, seven repeats per batch. All searches validated against DP before timing.
+\end{frame}
+\begin{frame}{A retrieved target can still rank below another word}
+\begin{columns}[T]
+\column{.36\textwidth}
+\Large\textbf{96/96}\\
+\normalsize Targets retrieved
+\column{.30\textwidth}
+\Large\textbf{\TopOne{}/96}\\
+\normalsize Targets ranked first
+\column{.29\textwidth}
+\Large\textbf{\TopFive{}/96}\\
+\normalsize Targets in the first five
+\end{columns}
+\vspace{18pt}
+An exact dictionary collision ranks ahead of an intended one-edit correction. Among equal distances, frequency and code-point order resolve ties.
+\end{frame}
+\begin{frame}{What the timings support}
+\begin{itemize}
+\item SymSpell was fastest at both radii for this workload, with an adjusted paired $p$ of \Adjusted{} in the largest-dictionary comparisons.
+\item One-edit synthetic queries and subtitle frequencies define the scope of the results.
+\item Wider radii and index rebuilds can change total cost. Natural errors can change candidate distributions and ranking accuracy.
+\end{itemize}
+\vspace{6pt}
+\textbf{Discussion and questions}
+\end{frame}
+\end{document}

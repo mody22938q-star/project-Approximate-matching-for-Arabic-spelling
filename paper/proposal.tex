@@ -1,0 +1,35 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[colorlinks=true,urlcolor=blue]{hyperref}
+\input{profile}
+\begin{document}
+\noindent\textsc{Algorithms Course Project / Topic 17 / Proposal}
+\section*{Approximate Matching for Arabic Spelling}
+\textbf{\Team\ --- \Angle}
+
+\subsection*{Question and hypotheses}
+At equal candidate accuracy, which index gives the lowest query latency for \Workload\ as the dictionary grows and the edit radius changes? \Motivation\ We hypothesize that symmetric deletes gives the lowest query latency at radius one, that the larger radius increases index build cost, and that pruning improves trie latency most under the tighter radius.
+
+\subsection*{Algorithms and baselines}
+Compare a BK-tree using triangle-inequality windows, SymSpell-style symmetric deletes with exact verification, and a trie carrying on-the-fly Levenshtein automaton states. Use a rolling-row Wagner--Fischer dictionary scan as the textbook baseline and RapidFuzz C++ as the optimized library scan. Compare normalized code points using ordinary unit-cost Levenshtein distance. Rank all answers by edit distance, descending frequency, and code-point order. Check complete ranked outputs against the reference before timing.
+
+\subsection*{Instances and evaluation}
+Use the 2018 Arabic OpenSubtitles-derived FrequencyWords list at 1,000, 4,000, and 16,000 normalized entries. At each size generate eight paired batches of twelve queries. \Generation\ Evaluate radii one and two with a fixed seed and no tuned model parameters. Run optimized single-threaded C++ with seven randomized repetitions, measure query latency outside I/O, and report medians with IQR, target recall, top-1, and top-5. Record build times as diagnostics. Analyze paired batch medians at 16,000 words using exact sign randomization and Holm adjustment. Plot log--log scaling, disable trie pruning for one ablation, and inspect at least three ranking examples.
+
+\subsection*{Team and milestones}
+The accompanying \texttt{TEAM.md} gives the full team roster, individual responsibilities, and planned speaking segments. The initial milestone defines the query protocol and references. The progress milestone validates the implementations and reports first measurements. The final milestone reports scaling, pairwise inference, the pruning ablation, and error cases with repeatable scripts.
+
+\clearpage
+\subsection*{Related work}
+\begin{enumerate}
+\item Wagner and Fischer (1974), \href{https://doi.org/10.1145/321796.321811}{The String-to-String Correction Problem}. Their recurrence defines the reference distance.
+\item Burkhard and Keller (1973), \href{https://doi.org/10.1145/362003.362025}{Some Approaches to Best-Match File Searching}. Their metric partition motivates the BK-tree.
+\item Schulz and Mihov (2002), \href{https://doi.org/10.1007/s10032-002-0082-8}{Fast String Correction with Levenshtein Automata}. Their dictionary/automaton traversal motivates the trie comparison.
+\item Myers (1999), \href{https://doi.org/10.1145/316542.316550}{A Fast Bit-Vector Algorithm for Approximate String Matching Based on Dynamic Programming}. This work motivates a strong library edit-distance baseline.
+\item Boytsov (2011), \href{https://doi.org/10.1145/1963190.1963191}{Indexing Methods for Approximate Dictionary Searching}. The survey places deletion and metric indexes in a common comparison.
+\item Mohit et al. (2014), \href{https://aclanthology.org/W14-3605/}{The First QALB Shared Task on Automatic Text Correction for Arabic}. The contextual correction task provides a broader Arabic benchmark than our controlled token-level study.
+\end{enumerate}
+
+\subsection*{Resources and success criteria}
+The software references are \href{https://github.com/rapidfuzz/rapidfuzz-cpp}{RapidFuzz C++} and \href{https://github.com/wolfgarbe/SymSpell}{SymSpell}. The data source is \href{https://github.com/hermitdave/FrequencyWords}{FrequencyWords}. A successful experiment regenerates the same instances, reports any output disagreement before timing, and answers the question under the declared query contract. Accuracy claims concern generated in-dictionary targets and are distinct from accuracy on natural Arabic sentences.
+\end{document}
